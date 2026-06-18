@@ -1,0 +1,8 @@
+version: '4'
+dependencies:
+  - /Volumes/users/guanyu_chen/sgc/wheels/mosaicml_streaming-0.14.0.dev0-py3-none-any.whl
+  # Stretch the four dimensions that 0.13.0 pinned away:
+  - torch>=2.8
+  - transformers>=5.0
+  - numpy>=2.2
+  - paramiko>=5.0

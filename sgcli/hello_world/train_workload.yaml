@@ -1,0 +1,27 @@
+experiment_name: hello-world-h100
+environment:
+  env_variables:
+    NCCL_DEBUG: "INFO"
+  dependencies: dependencies.yaml
+compute:
+  gpus: 8
+  gpu_type: H100
+max_retries: 0
+code_source:
+  type: snapshot
+  snapshot:
+    allow_uncommitted: true
+    repo_path: <UPDATE_THIS_to_local_path_of_sgc-testing>
+    include_paths:
+      - sgcli/hello_world
+command: |-
+  echo ">>> Hello world H100 test"
+  cd $CODE_SOURCE_PATH/sgc-testing/sgcli/hello_world
+
+  torchrun \
+    --nnodes=1 \
+    --nproc_per_node=8 \
+    --node_rank=$NODE_RANK \
+    --master_addr=$MASTER_ADDR \
+    --master_port=$MASTER_PORT \
+    train_hello_world.py

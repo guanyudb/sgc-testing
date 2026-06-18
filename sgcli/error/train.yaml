@@ -1,0 +1,20 @@
+experiment_name: hello-world-error-h100
+environment:
+  env_variables:
+    NCCL_DEBUG: "INFO"
+  dependencies: dependencies.yaml
+compute:
+  gpus: 8
+  gpu_type: H100
+max_retries: 0
+code_source:
+  type: snapshot
+  snapshot:
+    allow_uncommitted: true
+    repo_path: <UPDATE_THIS_to_local_path_of_sgc-testing>
+    include_paths:
+      - sgcli/error
+command: |-
+  echo ">>> Hello world error test (H100)"
+  cd $CODE_SOURCE_PATH/sgc-testing/sgcli/error
+  python train.py

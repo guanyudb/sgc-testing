@@ -1,0 +1,59 @@
+experiment_name: sgc_streaming_0_14_test
+environment:
+  dependencies: dependencies.yaml
+env_variables:
+  NCCL_DEBUG: "WARN"
+  NCCL_NET_PLUGIN: "none"      # A10 has no EFA — silence aws-ofi-nccl probe warnings
+compute:
+  gpus: 4
+  gpu_type: a10    # A10 is 1 GPU per node => 4 nodes
+max_retries: 0
+code_source:
+  type: snapshot
+  snapshot:
+    allow_uncommitted: true
+    repo_path: /Users/guanyu.chen/Documents/Projects/composer_geneformer_pretrain/
+    include_paths:
+      - SGC_streaming_test
+command: |-
+  set -e
+  cd $CODE_SOURCE_PATH/SGC_streaming_test
+
+  # A10 is 1 GPU/node, so this command is launched on each of the 4 nodes.
+  # Single-process tests only need to run once → gate on NODE_RANK=0.
+  # They must also override SGC's WORLD_SIZE/RANK env (=4 nodes) so streaming
+  # doesn't hang on a barrier waiting for ranks that aren't in the same proc.
+  SINGLE_PROC="env RANK=0 LOCAL_RANK=0 WORLD_SIZE=1 LOCAL_WORLD_SIZE=1 MASTER_ADDR=localhost MASTER_PORT=29500"
+
+  if [ "${NODE_RANK:-0}" = "0" ]; then
+    echo ">>> [1/5] dep + import compatibility audit"
+    $SINGLE_PROC python3 test_streaming_compat.py
+
+    echo ""
+    echo ">>> [2/5] functional smoke test (write -> read -> iterate)"
+    $SINGLE_PROC python3 test_streaming_io.py
+
+    echo ""
+    echo ">>> [3/5] mid-epoch checkpoint/resume"
+    $SINGLE_PROC python3 test_streaming_resume.py
+
+    echo ""
+    echo ">>> [4/5] compression + multi-stream weighted blend"
+    $SINGLE_PROC python3 test_streaming_advanced.py
+
+    echo ""
+    echo ">>> [5/5] cross-version parity (0.13.0 vs 0.14.0.dev0)"
+    $SINGLE_PROC python3 test_streaming_parity.py
+  else
+    echo ">>> NODE_RANK=$NODE_RANK — skipping single-proc tests, waiting for DDP step"
+  fi
+
+  echo ""
+  echo ">>> [DDP] rank-partitioning across 4 A10 nodes (1 proc/node) via torchrun"
+  torchrun \
+    --nnodes=4 \
+    --nproc_per_node=1 \
+    --node_rank=$NODE_RANK \
+    --master_addr=$MASTER_ADDR \
+    --master_port=$MASTER_PORT \
+    test_streaming_ddp.py
